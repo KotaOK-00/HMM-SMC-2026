@@ -1,0 +1,5 @@
+# Python >= 3.9. Runs on CUDA, Apple Silicon (MPS) or CPU.
+torch>=2.0
+torchvision>=0.15
+numpy
+matplotlib

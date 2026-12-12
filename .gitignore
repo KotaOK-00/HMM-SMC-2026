@@ -1,0 +1,34 @@
+# MNIST download (torchvision)
+data/
+
+# Sampler outputs and quick-mode checkpoints
+results/
+checkpoints_quick/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+
+# Private presentation material (not part of the submission)
+slides/script.md
+slides/make_tweedie_mean_figure.py
+slides/figures/tweedie_vs_mean.*
+# Figure variants not used in the slides
+slides/figures/samples_7*.png
+slides/figures/samples_8.png
+
+# LaTeX build files (pdflatex / latexmk)
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.fls
+*.fdb_latexmk
+*.synctex.gz

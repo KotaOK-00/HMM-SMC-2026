@@ -1,0 +1,439 @@
+\documentclass[10pt,aspectratio=141]{beamer}
+
+% ---- Style: close to N. Chopin's SMC course slides ------------------------
+\useoutertheme{shadow}
+\usecolortheme{seahorse}
+\useinnertheme{circles}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=28pt,dp=3pt,right]{section in head/foot}%
+      \vbox to 28pt{\vfil\insertsectionnavigation{.5\paperwidth}\vfil}%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=28pt,dp=3pt]{subsection in head/foot}%
+      \vbox to 28pt{\vfil\hbox{\hspace*{2ex}\usebeamerfont{section in head/foot}HMM and SMC}\vfil}%
+    \end{beamercolorbox}}%
+}
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=8pt,dp=3pt,right]{section in head/foot}%
+      \usebeamerfont{section in head/foot}\insertshortauthor\hspace*{2ex}%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.5\paperwidth,ht=8pt,dp=3pt,left]{subsection in head/foot}%
+      \usebeamerfont{subsection in head/foot}\hspace*{2ex}\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber\hspace*{2ex}%
+    \end{beamercolorbox}}%
+}
+\setbeamertemplate{section page}{%
+  \centering
+  \begin{beamercolorbox}[sep=8pt,center]{title}
+    \usebeamerfont{title}\insertsection
+  \end{beamercolorbox}}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{appendixnumberbeamer}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[ruled]{algorithm2e}
+\DontPrintSemicolon
+\graphicspath{{figures/}}
+
+% ---- Notation (paper: Wu et al., 2023) ------------------------------------
+\newcommand{\pt}{p_\theta}
+\newcommand{\ptw}{\tilde p_\theta}
+\newcommand{\lik}{p_{y \mid x^0}}
+\newcommand{\xhat}{\hat x_\theta}
+\newcommand{\N}{\mathcal{N}}
+
+\title{Twisted Diffusion Sampler: generating 8s with SMC}
+\author[K.\ Michenina, K.\ Okuda, A.\ Raufi, R.\ Tanaka]{Katerina Michenina \and Kota Okuda \and Amirhossein Raufi \and Ryunosuke Tanaka}
+\institute{HMM and SMC (APM\_5ST02\_AE), IP Paris}
+\date{17 December 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ===========================================================================
+\section{Problem}
+
+\begin{frame}{The paper}
+  \begin{block}{}
+    L.~Wu, B.~L.~Trippe, C.~A.~Naesseth, D.~M.~Blei, J.~P.~Cunningham.\\
+    \emph{Practical and asymptotically exact conditional sampling in diffusion models.}\\
+    NeurIPS 2023. \texttt{arXiv:2306.17775}
+  \end{block}
+  \begin{itemize}
+    \item Proposes the \textbf{Twisted Diffusion Sampler (TDS)}: an SMC algorithm that samples
+      from a pretrained diffusion model conditioned on an observation $y$, without retraining.
+    \item Asymptotically exact: consistent as the number of particles $K \to \infty$.
+    \item Experiments on MNIST (class-conditional generation, inpainting) and protein design.
+    \item Code by the authors: \texttt{github.com/blt2114/twisted\_diffusion\_sampler}.
+  \end{itemize}
+  \vfill
+  \begin{block}{Notation}
+    We use the paper's notation throughout, for consistency:
+    $x^t$ with $t = T$ (noise) down to $t = 0$ (image); $\pt$ the diffusion model;
+    $\lik$ the classifier; $\ptw$ the twist and twisted proposal; $\nu_t$ the intermediate targets;
+    $w_t$ the weights; $K$ the number of particles.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Conditional generation}
+  \begin{itemize}
+    \item A diffusion model gives a prior $\pt(x^0)$ over images, from which we can sample.
+    \item A classifier gives a likelihood $\lik(y \mid x^0)$.
+    \item We want samples from the posterior
+      \[
+        \pt(x^0 \mid y) \;\propto\; \pt(x^0)\, \lik(y \mid x^0).
+      \]
+    \item No retraining: the diffusion model and the classifier are fixed.
+  \end{itemize}
+  \vfill
+  \begin{block}{Project question}
+    The paper shows $y = 7$ on MNIST. Does the method work as well for $y = 8$?
+    And how variable are the results from run to run?
+  \end{block}
+\end{frame}
+
+\begin{frame}{The diffusion model is a Markov chain}
+  \begin{itemize}
+    \item Forward (noising): $q(x^t \mid x^0) = \N(x^t;\, x^0,\, t\sigma^2)$, $t = 0, \dots, T$.
+    \item Reverse (learned), from $x^T$ down to the image $x^0$:
+      \[
+        \pt(x^t \mid x^{t+1}) = \N\big(x^t;\; x^{t+1} + \sigma^2 s_\theta(x^{t+1}),\; \sigma^2\big),
+      \]
+      with $s_\theta(x^t) \approx \nabla_{x^t} \log q(x^t)$ the learned score.
+    \item Tweedie's formula gives the denoised guess
+      \[
+        \xhat(x^t) = x^t + t\sigma^2\, s_\theta(x^t) \;\approx\; \mathbb{E}_q[x^0 \mid x^t].
+      \]
+  \end{itemize}
+  \vfill
+  The reverse chain $x^T \to x^{T-1} \to \dots \to x^0$ plays the role of the latent process.
+
+  \vspace{3mm}
+  \begin{flushright}\footnotesize
+    \emph{Natura non facit saltus.}\\
+    \scriptsize ``Nature makes no leaps'' (Leibniz; Linnaeus)
+  \end{flushright}
+\end{frame}
+
+\begin{frame}{Adding noise vs denoising (our trained model)}
+  \centering
+  \includegraphics[width=.92\linewidth]{noise_vs_denoise}
+  \begin{itemize}\small
+    \item Top: the forward process destroys a real 8. Known, no learning.
+    \item Middle: the learned reverse chain turns pure noise into a digit, nudged towards $y = 8$.
+    \item Bottom: the denoised guess $\xhat(x^t)$ along the same chain. This is what the classifier
+      sees in the twist: a blurry average at large $t$, sharp at small $t$.
+  \end{itemize}
+  \vfill
+  \raggedright\tiny Our code uses the variance-preserving form,
+  $x^t = \sqrt{\bar\alpha_t}\, x^0 + \sqrt{1 - \bar\alpha_t}\, \varepsilon$ (paper, App.~A.1).
+\end{frame}
+
+% ===========================================================================
+\section{Method}
+
+\begin{frame}{An HMM with a single observation, at the end}
+  \centering
+  \begin{tikzpicture}[node distance=1.25cm, >={Stealth},
+      lat/.style={circle, draw, minimum size=9mm, inner sep=0pt},
+      obs/.style={circle, draw, fill=blue!15, minimum size=9mm, inner sep=0pt}]
+    \node[lat] (xT) {$x^T$};
+    \node[lat, right=of xT] (xT1) {\scriptsize$x^{T-1}$};
+    \node[right=of xT1] (dots) {$\cdots$};
+    \node[lat, right=of dots] (x1) {$x^1$};
+    \node[lat, right=of x1] (x0) {$x^0$};
+    \node[obs, below=0.9cm of x0] (y) {$y$};
+    \draw[->] (xT) -- (xT1); \draw[->] (xT1) -- (dots);
+    \draw[->] (dots) -- (x1); \draw[->] (x1) -- (x0);
+    \draw[->] (x0) -- node[right] {\scriptsize$\lik$} (y);
+  \end{tikzpicture}
+  \vspace{2mm}
+  \begin{itemize}
+    \item Transition: the reverse step $\pt(x^t \mid x^{t+1})$. Observation: $y$, emitted only by $x^0$.
+    \item \textbf{Bootstrap filter} = plain importance sampling: all weights are $1$ until $t = 0$,
+      then $\lik(y \mid x^0)$. Weights collapse: few $x^0$ look like an 8.
+    \item \textbf{Optimal twist} $\pt(y \mid x^t)$ = the backward information filter
+      (``probability of the future observations given the current state''). Intractable.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{A model from the course: bearings-only tracking}
+  \small
+  \begin{tabular}{p{.17\linewidth}p{.36\linewidth}p{.36\linewidth}}
+    \toprule
+    & \textbf{Tracking (radar)} & \textbf{TDS} \\
+    \midrule
+    State & position $X_t \in \mathbb{R}^2$ & noisy image $x^t \in \mathbb{R}^{784}$ \\
+    Dynamics & $X_t = X_{t-1} + U_t$ & $x^t = x^{t+1} + \sigma^2 s_\theta(x^{t+1}) + \sigma\varepsilon$ \\
+    Observation & bearing $Y_t = \mathrm{atan}\big(\tfrac{X_t(2)}{X_t(1)}\big) + V_t$ & label $y \sim \lik(\cdot \mid x^0)$ \\
+    Observed & at every $t$ & only once, at the end ($t = 0$) \\
+    Bootstrap filter & weight by $p(y_t \mid x_t)$ at every step & weights all $1$, then $\lik(y \mid x^0)$: plain IS \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{3mm}
+  Thought experiment: a radar that fires \emph{only once}, when the plane lands.
+  \begin{itemize}
+    \item Bootstrap particles fly blind; at the end almost none match the bearing.
+    \item Fix: \textbf{look ahead}. Predict where each particle will be at the end
+      (TDS: the denoised guess $\xhat(x^t)$), and score that prediction with the radar
+      (TDS: the classifier). This is the twist $\ptw(y \mid x^t)$.
+    \item Then steer the particles towards states that will match the measurement:
+      the twisted proposal.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Twisting: approximate the backward filter}
+  Intermediate targets (paper, Eq.~4):
+  \[
+    \nu_t(x^{t:T}) \;\propto\; \pt(x^{t:T})\; \ptw(y \mid x^t).
+  \]
+  If $\ptw(y \mid x^0) = \lik(y \mid x^0)$, the last target is the posterior: $\nu_0 = \pt(x^{0:T} \mid y)$.
+  \medskip
+
+  TDS twist (Eq.~8): run the classifier on the denoised guess,
+  \[
+    \ptw(y \mid x^t) = \lik\big(y \mid \xhat(x^t)\big).
+  \]
+  \begin{itemize}
+    \item Exact at $t = 0$; crude at large $t$.
+    \item Two errors: a point $\xhat(x^t)$ replaces the distribution of $x^0$ given $x^t$,
+      and $\lik(y \mid \mathbb{E}[x^0 \mid x^t]) \neq \mathbb{E}[\lik(y \mid x^0) \mid x^t]$ (Jensen).
+    \item Only $\nu_0$ has to be right. A poor twist costs variance (ESS), not consistency.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Proposal and weights}
+  \textbf{Twisted proposal} (Eq.~9--10), the analogue of the fully adapted filter:
+  \[
+    \ptw(x^t \mid x^{t+1}, y) = \N\Big(x^t;\; x^{t+1} + \sigma^2\big[s_\theta(x^{t+1})
+      + \nabla_{x^{t+1}} \log \ptw(y \mid x^{t+1})\big],\; \sigma^2\Big).
+  \]
+  \textbf{Weight} (Eq.~11):
+  \[
+    w_t(x^t, x^{t+1}) =
+    \frac{\pt(x^t \mid x^{t+1})}{\ptw(x^t \mid x^{t+1}, y)}
+    \cdot
+    \frac{\ptw(y \mid x^t)}{\ptw(y \mid x^{t+1})}.
+  \]
+  \begin{itemize}
+    \item First factor: corrects for proposing from the nudged step.
+    \item Second factor: a \emph{pseudo-observation}, how much this step changed the
+      chance that the particle ends as an 8.
+    \item With the plain reverse step as proposal, the product of weights telescopes to $\lik(y \mid x^0)$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The algorithm, in the course's notation}
+  \begin{algorithm}[H]
+    \small
+    $x^T_k \sim \N(0, T\sigma^2)$ and $w^k \leftarrow \ptw(y \mid x^T_k)$, \quad $k = 1, \dots, K$\;
+    \For{$t = T-1$ \KwTo $0$}{
+      resample ancestors $a_k$ with probabilities $\propto w^{1:K}$\;
+      $x^t_k \sim \ptw(\,\cdot \mid x^{t+1}_{a_k}, y)$ \tcp*{kernel $M_t$}
+      $w^k \leftarrow w_t(x^t_k, x^{t+1}_{a_k})$ \tcp*{potential $G_t$}
+    }
+    \KwRet{weighted particles $(x^0_k, w^k)_{k=1}^K$}
+    \caption{Twisted Diffusion Sampler (TDS)}
+  \end{algorithm}
+  \vspace{3mm}
+  \begin{itemize}
+    \item Same structure as the generic particle filter of the course:
+      only the kernel $M_t$ and the potential $G_t$ are specific to TDS.
+    \item Resampling at every step; we use systematic resampling.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Four samplers, one code}
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    & Proposal & Weights / resampling \\
+    \midrule
+    TDS & twisted & yes / yes \\
+    TDS-IS & twisted & yes / no \\
+    Guidance (GG) & twisted & no / no \\
+    IS & plain reverse step & $\lik(y \mid x^0)$ at the end / no \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item Guidance uses the same nudged steps but ignores the weights.
+      It converges to the law of the chained proposals, not to $\pt(x^0 \mid y)$.
+    \item TDS and TDS-IS are consistent as $K \to \infty$, because the weights correct for the proposal.
+    \item IS is consistent too, but almost no unconditional sample is an 8: needs large $K$.
+  \end{itemize}
+  \vfill
+  \begin{block}{}
+    \centering The nudges make TDS efficient; the weights make it correct.
+  \end{block}
+\end{frame}
+
+% ===========================================================================
+\section{Experiments}
+
+\begin{frame}{Setup}
+  \begin{itemize}
+    \item Our own PyTorch implementation, following the authors' code.
+    \item DDPM (variance preserving), UNet with 1.09M parameters, respaced to $T = 100$ steps.
+    \item Two CNN classifiers: \texttt{clf\_guide} (99.35\%) is the likelihood in the twist;
+      \texttt{clf\_eval} (99.11\%) is trained separately and only scores the samples.
+      The paper uses the same classifier for both.
+    \item $y \in \{7, 8\}$, $K \in \{1, 2, \dots, 64\}$, $R = 50$ independent runs per setting,
+      same random seeds for both digits.
+    \item Metric: classification accuracy of the weighted particles,
+      $\sum_k W^k\, \mathbb{1}\{\text{classifier}(x^0_k) = y\}$.
+    \item Reference: accuracy of the exact target $\pt(x^0 \mid y)$,
+      estimated by importance sampling on all unconditional samples.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Accuracy against the number of particles}
+  \centering
+  \includegraphics[width=\linewidth]{accuracy_vs_K}
+
+  \footnotesize Mean over 50 runs, $\pm 2$ standard errors. Dashed line: exact target.
+\end{frame}
+
+\begin{frame}{Run-to-run variability}
+  \centering
+  \includegraphics[width=\linewidth]{run_variability}
+
+  \footnotesize Each dot is one run (guiding classifier).
+  TDS runs are mostly all-correct or all-wrong: the particles share ancestors.
+\end{frame}
+
+\begin{frame}{Effective sample size and degeneracy}
+  \centering
+  \includegraphics[width=\linewidth]{ess}
+  \begin{itemize}\small
+    \item TDS keeps ESS high for most steps, then collapses in the last $\sim 5$ steps.
+    \item TDS-IS (no resampling) and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
+    \item Path degeneracy: a TDS run with $K = 64$ ends with only 13 (digit 7) and 11 (digit 8) distinct images on average.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Samples for $y = 8$, $K = 64$}
+  \centering
+  \begin{columns}[T]
+    \column{.32\linewidth}\centering
+      \includegraphics[width=\linewidth]{samples_8_tds}
+    \column{.32\linewidth}\centering
+      \includegraphics[width=\linewidth]{samples_8_is}
+    \column{.32\linewidth}\centering
+      \includegraphics[width=\linewidth]{samples_8_gg}
+  \end{columns}
+  \vspace{3mm}
+  \begin{itemize}\small
+    \item Each row is one independent run.
+    \item TDS rows repeat a few images (shared ancestors); guidance rows are diverse but contain non-8s.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Results at $K = 64$}
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    Accuracy (independent classifier) & digit 7 & digit 8 \\
+    \midrule
+    TDS & 0.969 & 0.913 \\
+    TDS-IS & 0.982 & 0.940 \\
+    IS & 0.935 & 0.757 \\
+    Guidance & 0.893 & 0.793 \\
+    \midrule
+    Exact target & 0.939 & 0.781 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{4mm}
+  \begin{itemize}
+    \item 8 is harder than 7, already for the exact target: the diffusion model draws ambiguous 8s.
+    \item TDS beats guidance for 8 at $K = 64$; IS needs many more particles.
+    \item TDS sits \emph{above} the exact target: at finite $K$ it is biased towards
+      digits the guiding classifier is confident about.
+  \end{itemize}
+\end{frame}
+
+% ===========================================================================
+\section{Discussion}
+
+\begin{frame}{What we learn}
+  \begin{itemize}
+    \item TDS is an SMC sampler for an HMM with one observation at the end;
+      twisting approximates the backward information filter.
+    \item It works for 8 as for 7, but the target itself is harder for 8.
+    \item Consistency as $K \to \infty$ is about the target \emph{with the classifier we plug in},
+      not the true distribution of 8s.
+    \item At practical $K$: resampling at every step causes path degeneracy,
+      and a rare mode that the twist underweights at large $t$ can be lost for good.
+    \item Variability matters: single TDS runs vary a lot at small $K$; 50 runs give error bars of about $\pm 0.05$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{References}
+  \scriptsize
+  \setbeamertemplate{bibliography item}[text]
+  \begin{thebibliography}{99}
+    \bibitem{wu23} L.~Wu, B.~L.~Trippe, C.~A.~Naesseth, D.~M.~Blei, J.~P.~Cunningham (2023).
+      Practical and asymptotically exact conditional sampling in diffusion models. \emph{NeurIPS}.
+    \bibitem{cp20} N.~Chopin, O.~Papaspiliopoulos (2020). \emph{An Introduction to Sequential Monte Carlo}. Springer.
+    \bibitem{gss93} N.~J.~Gordon, D.~J.~Salmond, A.~F.~M.~Smith (1993). Novel approach to nonlinear/non-Gaussian
+      Bayesian state estimation. \emph{IEE Proceedings F}.
+    \bibitem{ps99} M.~K.~Pitt, N.~Shephard (1999). Filtering via simulation: auxiliary particle filters. \emph{JASA}.
+    \bibitem{wl14} N.~Whiteley, A.~Lee (2014). Twisted particle filters. \emph{Annals of Statistics}.
+    \bibitem{gjl17} P.~Guarniero, A.~M.~Johansen, A.~Lee (2017). The iterated auxiliary particle filter. \emph{JASA}.
+    \bibitem{hbdd20} J.~Heng, A.~N.~Bishop, G.~Deligiannidis, A.~Doucet (2020). Controlled sequential Monte Carlo.
+      \emph{Annals of Statistics}.
+    \bibitem{hja20} J.~Ho, A.~Jain, P.~Abbeel (2020). Denoising diffusion probabilistic models. \emph{NeurIPS}.
+    \bibitem{song21} Y.~Song, J.~Sohl-Dickstein, D.~P.~Kingma, A.~Kumar, S.~Ermon, B.~Poole (2021).
+      Score-based generative modeling through stochastic differential equations. \emph{ICLR}.
+    \bibitem{dn21} P.~Dhariwal, A.~Nichol (2021). Diffusion models beat GANs on image synthesis. \emph{NeurIPS}.
+    \bibitem{efron11} B.~Efron (2011). Tweedie's formula and selection bias. \emph{JASA}.
+  \end{thebibliography}
+  \vspace{2mm}
+  Code: authors' implementation \texttt{github.com/blt2114/twisted\_diffusion\_sampler};
+  ours \texttt{github.com/KotaOK-00/HMM-SMC-2026}.
+\end{frame}
+
+\begin{frame}
+  \centering\Large Thank you
+\end{frame}
+
+\appendix
+
+\begin{frame}{Appendix: derivation of Tweedie's formula}
+  Forward process $q(x^t \mid x^0) = \N(x^t;\, x^0,\, t\sigma^2)$, marginal
+  $q(x^t) = \int q(x^t \mid x^0)\, q(x^0)\, dx^0$.
+  \begin{enumerate}
+    \item Gradient of the Gaussian kernel:
+      $\nabla_{x^t} q(x^t \mid x^0) = \dfrac{x^0 - x^t}{t\sigma^2}\; q(x^t \mid x^0)$.
+    \item Differentiate the marginal under the integral (dominated convergence):
+      \[
+        \nabla_{x^t} q(x^t) = \int \frac{x^0 - x^t}{t\sigma^2}\, q(x^t \mid x^0)\, q(x^0)\, dx^0.
+      \]
+    \item Divide by $q(x^t)$ and use Bayes, $q(x^t \mid x^0)\, q(x^0) / q(x^t) = q(x^0 \mid x^t)$:
+      \[
+        \nabla_{x^t} \log q(x^t) = \int \frac{x^0 - x^t}{t\sigma^2}\, q(x^0 \mid x^t)\, dx^0
+        = \frac{\mathbb{E}_q[x^0 \mid x^t] - x^t}{t\sigma^2}.
+      \]
+    \item Rearrange, and replace the true score by the learned one:
+      \[
+        \mathbb{E}_q[x^0 \mid x^t] = x^t + t\sigma^2\, \nabla_{x^t} \log q(x^t)
+        \;\approx\; x^t + t\sigma^2\, s_\theta(x^t) = \xhat(x^t).
+      \]
+  \end{enumerate}
+  \vfill
+  \footnotesize The $\log$ comes from dividing by $q(x^t)$ in step 3, i.e.\ from Bayes' rule.
+  Variance-preserving form (our code): $\xhat = (x^t - \sqrt{1-\bar\alpha_t}\,\hat\varepsilon)/\sqrt{\bar\alpha_t}$.
+\end{frame}
+
+\end{document}
