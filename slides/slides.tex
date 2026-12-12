@@ -53,7 +53,6 @@
 \author[K.\ Michenina, K.\ Okuda, A.\ Raufi, R.\ Tanaka]{Katerina Michenina \and Kota Okuda \and Amirhossein Raufi \and Ryunosuke Tanaka}
 \institute{HMM and SMC (APM\_5ST02\_AE), IP Paris}
 \date{17 December 2026}
-
 \begin{document}
 
 \begin{frame}
@@ -160,8 +159,9 @@
   \vspace{2mm}
   \begin{itemize}
     \item Transition: the reverse step $\pt(x^t \mid x^{t+1})$. Observation: $y$, emitted only by $x^0$.
-    \item \textbf{Bootstrap filter} = plain importance sampling: all weights are $1$ until $t = 0$,
-      then $\lik(y \mid x^0)$. Weights collapse: few $x^0$ look like an 8.
+    \item Plain \textbf{importance sampling}: all (unnormalised) weights are $1$ until $t = 0$,
+      then $\lik(y \mid x^0)$, which is $\approx 0$ if $x^0$ is not an 8 and $\approx 1$ if it is.
+      Only about 1 in 10 $x^0$ is an 8, so $\mathrm{ESS} \approx K/10$.
     \item \textbf{Optimal twist} $\pt(y \mid x^t)$ = the backward information filter
       (``probability of the future observations given the current state''). Intractable.
   \end{itemize}
@@ -368,7 +368,7 @@
 
 \begin{frame}{What we learn}
   \begin{itemize}
-    \item TDS is an SMC sampler for an HMM with one observation at the end;
+    \item TDS is an SMC for an HMM with one observation at the end;
       twisting approximates the backward information filter.
     \item It works for 8 as for 7, but the target itself is harder for 8.
     \item Consistency as $K \to \infty$ is about the target \emph{with the classifier we plug in},
