@@ -376,13 +376,13 @@
 
 \begin{frame}{Effective sample size and degeneracy}
   \centering
-  \includegraphics[width=\linewidth]{k64_ess_tds}
-  \begin{itemize}\small
-    \item TDS and TDS (adaptive) collapse at the last weighted step: $\mathrm{ESS}/K \approx 0.07$ at $t = 1$.
-      A TDS run with $K = 64$ ends with only 12 (digit 7) and 11 (digit 8) distinct images on average.
-    \item \textbf{TDS (no clip) does not collapse}: $\mathrm{ESS} \approx 64$ at $t = 1$ and about 63 distinct images per run.
+  \includegraphics[width=.8\linewidth]{k64_ess_tds}\\[-1mm]
+  \includegraphics[width=.8\linewidth]{k64_ess_is_bf}
+  \begin{itemize}\footnotesize
+    \item TDS and TDS (adaptive) collapse at the last weighted step ($\mathrm{ESS}/K \approx 0.07$ at $t = 1$):
+      about 12 (digit 7) and 11 (digit 8) distinct images out of 64. Adaptive resampling does not help.
+    \item \textbf{TDS (no clip) and BF do not collapse}: $\mathrm{ESS} \approx 64$ at $t = 1$, 63--64 distinct images per run.
       The collapse comes from the clipping, not from resampling.
-    \item Adaptive resampling (32 and 14 resampling events out of 100 steps) does not help.
     \item Without resampling, TDS-IS and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
   \end{itemize}
 \end{frame}
@@ -487,16 +487,6 @@
   \samp{7}{tdsis}{TDS-IS}\hspace{.02\linewidth}\samp{7}{is}{IS}\hspace{.02\linewidth}\samp{7}{gg}{Guidance}
   \vfill
   \raggedright\footnotesize Each row is one independent run, 8 draws from its weighted particles.
-\end{frame}
-
-\begin{frame}{Appendix: ESS of IS and BF}
-  \centering
-  \includegraphics[width=\linewidth]{k64_ess_is_bf}
-  \begin{itemize}\small
-    \item IS: weights are equal until $t = 0$, then $\lik(y \mid x^0)$: final ESS $\approx 7.5$ out of 64.
-    \item BF: no clipping and no nudge, so no collapse at the end: ESS $= 64$ at $t = 1$ and 64 distinct images per run.
-      Its ESS is lowest at large $t$ (and, for digit 8, around $t \approx 50$).
-  \end{itemize}
 \end{frame}
 
 \begin{frame}{Appendix: derivation of Tweedie's formula}
