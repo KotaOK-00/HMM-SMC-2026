@@ -56,6 +56,10 @@
 \newcommand{\cg}[1]{\textcolor{dkgreen}{#1}}
 \newcommand{\cred}[1]{\textcolor{burgundy}{#1}}
 
+% Sample panel: \samp{digit}{sampler file suffix}{label}
+\newcommand{\samp}[3]{\begin{minipage}[t]{.215\linewidth}\centering\scriptsize #3\\[1pt]
+  \includegraphics[width=\linewidth]{k64_samples_#1_#2}\end{minipage}}
+
 \title{Twisted Diffusion Sampler: generating 8s with SMC}
 \author[K.\ Michenina, K.\ Okuda, A.\ Raufi, R.\ Tanaka]{Katerina Michenina \and Kota Okuda \and Amirhossein Raufi \and Ryunosuke Tanaka}
 \institute{HMM and SMC (APM\_5ST02\_AE), IP Paris}
@@ -312,6 +316,29 @@
   \end{block}
 \end{frame}
 
+\begin{frame}{Three more samplers (ours)}
+  \begin{center}
+  \begin{tabular}{lll}
+    \toprule
+    & Proposal & Weights / resampling \\
+    \midrule
+    BF (bootstrap filter) & plain reverse step & twist ratios / every step \\
+    TDS (adaptive) & twisted & yes / only when $\mathrm{ESS} < K/2$ \\
+    TDS (no clip) & twisted, $\xhat + \text{shift}$ not clipped & yes / every step \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  \begin{itemize}
+    \item \textbf{BF}: TDS without the nudge. BF vs IS isolates resampling; TDS vs BF isolates the nudge.
+    \item \textbf{TDS (adaptive)}: the standard adaptive rule of SMC (also an option of the authors' code),
+      to fight path degeneracy.
+    \item \textbf{TDS (no clip)}: TDS and the authors' code clip $\xhat + \text{shift}$ to $[-1, 1]$ in the
+      proposal mean, but not in $\pt$. Near $t = 0$ the step's std.\ is $\approx 0.01$, so an overshoot of $0.01$
+      already moves the mean by one std.: the weight ratio $\pt / \ptw$ explodes.
+    \item All three are consistent for the same target $\pt(x^0 \mid y)$.
+  \end{itemize}
+\end{frame}
+
 % ===========================================================================
 \section{Experiments}
 
@@ -323,7 +350,7 @@
       \texttt{clf\_eval} (99.11\%) is trained separately and only scores the samples.
       The paper uses the same classifier for both.
     \item $y \in \{7, 8\}$, $K \in \{1, 2, \dots, 64\}$, $R = 50$ independent runs per setting,
-      same random seeds for both digits.
+      same random seeds for both digits. TDS-IS, IS and guidance: groups of $K$ from a pool of 128 independent particles per run.
     \item Metric: classification accuracy of the weighted particles,
       $\sum_k W^k\, \mathbbm{1}\{\text{classifier}(x^0_k) = y\}$.
     \item Reference: accuracy of the exact target $\pt(x^0 \mid y)$,
@@ -333,14 +360,15 @@
 
 \begin{frame}{Accuracy against the number of particles}
   \centering
-  \includegraphics[width=\linewidth]{accuracy_vs_K}
+  \includegraphics[width=\linewidth]{k64_accuracy_vs_K}
 
   \footnotesize Mean over 50 runs, $\pm 2$ standard errors. Dashed line: exact target.
+  BF starts at IS's level at $K = 1$ and is close to TDS from $K \approx 8$ on.
 \end{frame}
 
 \begin{frame}{Run-to-run variability}
   \centering
-  \includegraphics[width=\linewidth]{run_variability}
+  \includegraphics[width=\linewidth]{k64_run_variability}
 
   \footnotesize Each dot is one run (guiding classifier).
   TDS runs are mostly all-correct or all-wrong: the particles share ancestors.
@@ -348,29 +376,33 @@
 
 \begin{frame}{Effective sample size and degeneracy}
   \centering
-  \includegraphics[width=\linewidth]{ess}
+  \includegraphics[width=\linewidth]{k64_ess_tds}
   \begin{itemize}\small
-    \item TDS keeps ESS high for most steps, then collapses in the last $\sim 5$ steps.
-    \item TDS-IS (no resampling) and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
-    \item Path degeneracy: a TDS run with $K = 64$ ends with only 13 (digit 7) and 11 (digit 8) distinct images on average.
+    \item TDS and TDS (adaptive) collapse at the last weighted step: $\mathrm{ESS}/K \approx 0.07$ at $t = 1$.
+      A TDS run with $K = 64$ ends with only 12 (digit 7) and 11 (digit 8) distinct images on average.
+    \item \textbf{TDS (no clip) does not collapse}: $\mathrm{ESS} \approx 64$ at $t = 1$ and about 63 distinct images per run.
+      The collapse comes from the clipping, not from resampling.
+    \item Adaptive resampling (32 and 14 resampling events out of 100 steps) does not help.
+    \item Without resampling, TDS-IS and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
   \end{itemize}
 \end{frame}
 
 \begin{frame}{Samples for $y = 8$, $K = 64$}
   \centering
-  \begin{columns}[T]
-    \column{.32\linewidth}\centering
-      \includegraphics[width=\linewidth]{samples_8_tds}
-    \column{.32\linewidth}\centering
-      \includegraphics[width=\linewidth]{samples_8_is}
-    \column{.32\linewidth}\centering
-      \includegraphics[width=\linewidth]{samples_8_gg}
-  \end{columns}
-  \vspace{3mm}
-  \begin{itemize}\small
-    \item Each row is one independent run.
-    \item TDS rows repeat a few images (shared ancestors); guidance rows are diverse but contain non-8s.
-  \end{itemize}
+  \samp{8}{tds}{TDS}\hfill\samp{8}{tds_ad}{TDS (adaptive)}\hfill\samp{8}{tds_nc}{TDS (no clip)}\hfill\samp{8}{bf}{BF}\\[2mm]
+  \samp{8}{tdsis}{TDS-IS}\hspace{.02\linewidth}\samp{8}{is}{IS}\hspace{.02\linewidth}\samp{8}{gg}{Guidance}
+  \vfill
+  \raggedright\footnotesize Each row is one independent run, 8 draws from its weighted particles.
+  TDS rows repeat a few images (shared ancestors); TDS (no clip) and BF rows are diverse;
+  guidance rows are diverse but contain non-8s.
+\end{frame}
+
+\begin{frame}{Computing time}
+  \centering
+  \includegraphics[width=.84\linewidth]{k64_time}
+
+  \footnotesize Apple Silicon (MPS). Left: seconds per run (dashed: estimated). Right: accuracy against time.
+  A TDS step costs about twice a BF or IS step (one gradient of the classifier).
 \end{frame}
 
 \begin{frame}{Results at $K = 64$}
@@ -379,16 +411,19 @@
     \toprule
     Accuracy (independent classifier) & digit 7 & digit 8 \\
     \midrule
-    TDS & 0.969 & 0.913 \\
-    TDS-IS & 0.982 & 0.940 \\
-    IS & 0.935 & 0.757 \\
-    Guidance & 0.893 & 0.793 \\
+    TDS & 0.970 & 0.887 \\
+    TDS (adaptive) & 0.986 & 0.860 \\
+    TDS (no clip) & 0.979 & 0.880 \\
+    BF & 0.960 & 0.835 \\
+    TDS-IS & 0.979 & 0.911 \\
+    IS & 0.926 & 0.772 \\
+    Guidance & 0.883 & 0.799 \\
     \midrule
-    Exact target & 0.939 & 0.781 \\
+    Exact target & 0.925 & 0.780 \\
     \bottomrule
   \end{tabular}
-  \vspace{4mm}
-  \begin{itemize}
+  \vspace{3mm}
+  \begin{itemize}\small
     \item 8 is harder than 7, already for the exact target: the diffusion model draws ambiguous 8s.
     \item TDS beats guidance for 8 at $K = 64$; IS needs many more particles.
     \item TDS sits \emph{above} the exact target: at finite $K$ it is biased towards
@@ -406,8 +441,11 @@
     \item It works for 8 as for 7, but the target itself is harder for 8.
     \item Consistency as $K \to \infty$ is about the target \emph{with the classifier we plug in},
       not the true distribution of 8s.
-    \item At practical $K$: resampling at every step causes path degeneracy,
-      and a rare mode that the twist underweights at large $t$ can be lost for good.
+    \item At practical $K$: the clipped proposal makes the weights collapse at the last step
+      (path degeneracy, $\approx 12$ distinct images out of 64); without the clip all particles survive.
+      Resampling less often does not fix it.
+    \item A rare mode that the twist underweights at large $t$ can be lost for good.
+    \item The nudge matters at small $K$ (TDS vs BF); for $K \ge 8$ resampling alone (BF) is close.
     \item Variability matters: single TDS runs vary a lot at small $K$; 50 runs give error bars of about $\pm 0.05$.
   \end{itemize}
 \end{frame}
@@ -442,6 +480,24 @@
 \end{frame}
 
 \appendix
+
+\begin{frame}{Appendix: samples for $y = 7$, $K = 64$}
+  \centering
+  \samp{7}{tds}{TDS}\hfill\samp{7}{tds_ad}{TDS (adaptive)}\hfill\samp{7}{tds_nc}{TDS (no clip)}\hfill\samp{7}{bf}{BF}\\[2mm]
+  \samp{7}{tdsis}{TDS-IS}\hspace{.02\linewidth}\samp{7}{is}{IS}\hspace{.02\linewidth}\samp{7}{gg}{Guidance}
+  \vfill
+  \raggedright\footnotesize Each row is one independent run, 8 draws from its weighted particles.
+\end{frame}
+
+\begin{frame}{Appendix: ESS of IS and BF}
+  \centering
+  \includegraphics[width=\linewidth]{k64_ess_is_bf}
+  \begin{itemize}\small
+    \item IS: weights are equal until $t = 0$, then $\lik(y \mid x^0)$: final ESS $\approx 7.5$ out of 64.
+    \item BF: no clipping and no nudge, so no collapse at the end: ESS $= 64$ at $t = 1$ and 64 distinct images per run.
+      Its ESS is lowest at large $t$ (and, for digit 8, around $t \approx 50$).
+  \end{itemize}
+\end{frame}
 
 \begin{frame}{Appendix: derivation of Tweedie's formula}
   Forward process $q(x^t \mid x^0) = \N(x^t;\, x^0,\, t\sigma^2)$, marginal
