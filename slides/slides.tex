@@ -34,6 +34,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb,bm}
+\usepackage{bbm}
 \usepackage{booktabs}
 \usepackage{appendixnumberbeamer}
 \usepackage{tikz}
@@ -48,11 +49,18 @@
 \newcommand{\lik}{p_{y \mid x^0}}
 \newcommand{\xhat}{\hat x_\theta}
 \newcommand{\N}{\mathcal{N}}
+\definecolor{dkblue}{RGB}{20,40,140}
+\definecolor{dkgreen}{RGB}{0,100,40}
+\definecolor{burgundy}{RGB}{128,0,32}
+\newcommand{\cb}[1]{\textcolor{dkblue}{#1}}
+\newcommand{\cg}[1]{\textcolor{dkgreen}{#1}}
+\newcommand{\cred}[1]{\textcolor{burgundy}{#1}}
 
 \title{Twisted Diffusion Sampler: generating 8s with SMC}
 \author[K.\ Michenina, K.\ Okuda, A.\ Raufi, R.\ Tanaka]{Katerina Michenina \and Kota Okuda \and Amirhossein Raufi \and Ryunosuke Tanaka}
 \institute{HMM and SMC (APM\_5ST02\_AE), IP Paris}
 \date{17 December 2026}
+
 \begin{document}
 
 \begin{frame}
@@ -71,7 +79,9 @@
   \begin{itemize}
     \item Proposes the \textbf{Twisted Diffusion Sampler (TDS)}: an SMC algorithm that samples
       from a pretrained diffusion model conditioned on an observation $y$, without retraining.
-    \item Asymptotically exact: consistent as the number of particles $K \to \infty$.
+    \item Asymptotically exact: consistent as the number of particles $K \to \infty$,
+      ``yielding more accurate approximations with many particles but with empirical
+      improvements over heuristics with as few as two particles.''
     \item Experiments on MNIST (class-conditional generation, inpainting) and protein design.
     \item Code by the authors: \texttt{github.com/blt2114/twisted\_diffusion\_sampler}.
   \end{itemize}
@@ -193,8 +203,31 @@
   \end{itemize}
 \end{frame}
 
+\begin{frame}{SMC targets and the posterior}
+  The proposals $r_t$ and weights $w_t$ define intermediate targets (paper, Eq.~4):
+  \[
+    \nu_t(x^{0:T}) = \cred{\frac{1}{\mathcal{L}_t}}\,
+    \cb{\Big[r_T(x^T) \prod_{t'=0}^{T-1} r_{t'}(x^{t'} \mid x^{t'+1})\Big]}\,
+    \cg{\Big[w_T(x^T) \prod_{t'=t}^{T-1} w_{t'}(x^{t'}, x^{t'+1})\Big]}.
+  \]
+  The posterior, extended to the whole path $x^{0:T}$ (Eq.~5):
+  \[
+    \pt(x^{0:T} \mid y) = \cred{\frac{1}{\pt(y)}}\,
+    \cb{\Big[p(x^T) \prod_{t=0}^{T-1} \pt(x^t \mid x^{t+1})\Big]}\,
+    \cg{\lik(y \mid x^0)}.
+  \]
+  \begin{itemize}
+    \item \cred{Normalising constant}: $\mathcal{L}_0 = \pt(y)$, the evidence.
+    \item \cb{Dynamics}: the proposals play the role of the reverse diffusion.
+    \item \cg{Weights}: they play the role of the likelihood of the single observation.
+    \item We need $\nu_0 = \pt(x^{0:T} \mid y)$. \textbf{Bootstrap}: $r = \pt$, $w_t = 1$ for $t > 0$,
+      $w_0 = \lik$, a match term by term. \textbf{TDS}: only the products have to match
+      (\cb{blue}~$\times$~\cg{green}); the twist ratios in $w_t$ telescope.
+  \end{itemize}
+\end{frame}
+
 \begin{frame}{Twisting: approximate the backward filter}
-  Intermediate targets (paper, Eq.~4):
+  For TDS, the intermediate targets become
   \[
     \nu_t(x^{t:T}) \;\propto\; \pt(x^{t:T})\; \ptw(y \mid x^t).
   \]
@@ -286,13 +319,13 @@
   \begin{itemize}
     \item Our own PyTorch implementation, following the authors' code.
     \item DDPM (variance preserving), UNet with 1.09M parameters, respaced to $T = 100$ steps.
-    \item Two CNN classifiers: \texttt{clf\_guide} (99.35\%) is the likelihood in the twist;
+    \item Two CNN classifiers: \texttt{clf\_guide} (99.35\%) is the likelihood in the twist (softmax output gives $\lik(y \mid x^0)$);
       \texttt{clf\_eval} (99.11\%) is trained separately and only scores the samples.
       The paper uses the same classifier for both.
     \item $y \in \{7, 8\}$, $K \in \{1, 2, \dots, 64\}$, $R = 50$ independent runs per setting,
       same random seeds for both digits.
     \item Metric: classification accuracy of the weighted particles,
-      $\sum_k W^k\, \mathbb{1}\{\text{classifier}(x^0_k) = y\}$.
+      $\sum_k W^k\, \mathbbm{1}\{\text{classifier}(x^0_k) = y\}$.
     \item Reference: accuracy of the exact target $\pt(x^0 \mid y)$,
       estimated by importance sampling on all unconditional samples.
   \end{itemize}
