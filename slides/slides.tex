@@ -443,28 +443,26 @@
 \end{frame}
 
 % ---- Appendix slides (before the references, numbered with the rest) ------
-
 \begin{frame}{Appendix: future directions}
-  \textbf{Learn the twist instead of fixing it.} The optimal twist solves a backward recursion
+  \textbf{1. A better twist: use the posterior variance}
+  \begin{itemize}
+    \item The optimal twist solves a backward recursion
   \[
     \psi_0(x^0) = \lik(y \mid x^0), \qquad
     \psi_t(x^t) = \int \pt(x^{t-1} \mid x^t)\, \psi_{t-1}(x^{t-1})\, dx^{t-1} = \pt(y \mid x^t).
   \]
-  TDS replaces $\psi_t$ by the fixed guess $\lik(y \mid \xhat(x^t))$, crude at large $t$.
-  \begin{itemize}
-    \item \textbf{Iterated APF / controlled SMC} (Guarniero et al., 2017; Heng et al., 2020):
-      run the SMC, fit $\psi_t$ backward on the particles, repeat. TDS could be the first iteration.
-    \item \textbf{Forward schemes} (Xue et al., 2025; Procope-Mamert et al., 2026): learn the twist by looking
-      a few observations ahead; the second paper reports it more robust than the backward pass.
-      Open question for us: our only observation comes at the very end.
-    \item \textbf{Difficulty}: $x^t$ has $28 \times 28 = 784$ pixels. The usual log-quadratic $\psi_t$ is too simple;
-      a small network correcting the TDS twist is one option.
+    \item TDS plugs in the posterior mean only: $\ptw(y \mid x^t) = \lik(y \mid \xhat(x^t))$.
+      This ignores the spread of $x^0$ given $x^t$, so it is crude at large $t$.
+    \item Gaussian average.
+    \item Controlled SMC (Heng et al., 2020).
   \end{itemize}
-  \textbf{Closer to our experiments}
-  \begin{itemize}
-    \item Rarer conditions than 1 digit in 10, where the nudge should matter more.
-    \item A clipping rule that keeps the proposal stable without the ESS collapse at $t = 1$.
-  \end{itemize}
+  \textbf{2. More diversity:} DireSMC (Subedi et al., 2026). MCMC moves after resampling (e.g.\ Metropolis-adjusted), waste-free SMC.
+
+  \smallskip
+  \textbf{3. Harder conditions:} Fashion MNIST, Kuzushi-ji MNIST, protein motif scaffolding.
+
+  \smallskip
+  \textbf{4. Larger architectures:} From UNet to Diffusion Transformer for the larger dataset.
 \end{frame}
 
 \begin{frame}{Appendix: samples for $y = 7$, $K = 64$}
@@ -534,19 +532,11 @@
       \emph{Annals of Applied Probability}.
     \bibitem{gss93} N.~J.~Gordon, D.~J.~Salmond, A.~F.~M.~Smith (1993). Novel approach to nonlinear/non-Gaussian
       Bayesian state estimation. \emph{IEE Proceedings F}.
-    \bibitem{ps99} M.~K.~Pitt, N.~Shephard (1999). Filtering via simulation: auxiliary particle filters. \emph{JASA}.
-    \bibitem{wl14} N.~Whiteley, A.~Lee (2014). Twisted particle filters. \emph{Annals of Statistics}.
-    \bibitem{gjl17} P.~Guarniero, A.~M.~Johansen, A.~Lee (2017). The iterated auxiliary particle filter. \emph{JASA}.
     \bibitem{hbdd20} J.~Heng, A.~N.~Bishop, G.~Deligiannidis, A.~Doucet (2020). Controlled sequential Monte Carlo.
       \emph{Annals of Statistics}.
-    \bibitem{xfj25} L.~Xue, A.~Finke, A.~M.~Johansen (2025). Online rolling controlled sequential Monte Carlo.
-      \emph{arXiv:2508.00696}.
-    \bibitem{pm26} S.~Procope-Mamert, N.~Chopin, M.~Delattre, G.~Kon~Kam~King (2026). A forward-only scheme for
-      online learning of proposal distributions in particle filters. \emph{arXiv:2601.16089}.
     \bibitem{hja20} J.~Ho, A.~Jain, P.~Abbeel (2020). Denoising diffusion probabilistic models. \emph{NeurIPS}.
     \bibitem{song21} Y.~Song, J.~Sohl-Dickstein, D.~P.~Kingma, A.~Kumar, S.~Ermon, B.~Poole (2021).
       Score-based generative modeling through stochastic differential equations. \emph{ICLR}.
-    \bibitem{dn21} P.~Dhariwal, A.~Nichol (2021). Diffusion models beat GANs on image synthesis. \emph{NeurIPS}.
     \bibitem{efron11} B.~Efron (2011). Tweedie's formula and selection bias. \emph{JASA}.
   \end{thebibliography}
   \vspace{1mm}
