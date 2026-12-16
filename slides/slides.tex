@@ -358,6 +358,19 @@
   \end{itemize}
 \end{frame}
 
+\begin{frame}{Effective sample size and degeneracy}
+  \centering
+  \includegraphics[width=.8\linewidth]{k64_ess_tds}\\[-1mm]
+  \includegraphics[width=.8\linewidth]{k64_ess_is_bf}
+  \begin{itemize}\footnotesize
+    \item TDS and TDS (adaptive) collapse at the last weighted step ($\mathrm{ESS}/K \approx 0.07$ at $t = 1$):
+      about 12 (digit 7) and 11 (digit 8) distinct images out of 64. Adaptive resampling does not help.
+    \item \textbf{TDS (no clip) and BF do not collapse}: $\mathrm{ESS} \approx 64$ at $t = 1$, 63--64 distinct images per run.
+      The collapse comes from the clipping, not from resampling.
+    \item Without resampling, TDS-IS and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
+  \end{itemize}
+\end{frame}
+
 \begin{frame}{Accuracy against the number of particles}
   \centering
   \includegraphics[width=\linewidth]{k64_accuracy_vs_K}
@@ -374,19 +387,6 @@
   TDS runs are mostly all-correct or all-wrong: the particles share ancestors.
 \end{frame}
 
-\begin{frame}{Effective sample size and degeneracy}
-  \centering
-  \includegraphics[width=.8\linewidth]{k64_ess_tds}\\[-1mm]
-  \includegraphics[width=.8\linewidth]{k64_ess_is_bf}
-  \begin{itemize}\footnotesize
-    \item TDS and TDS (adaptive) collapse at the last weighted step ($\mathrm{ESS}/K \approx 0.07$ at $t = 1$):
-      about 12 (digit 7) and 11 (digit 8) distinct images out of 64. Adaptive resampling does not help.
-    \item \textbf{TDS (no clip) and BF do not collapse}: $\mathrm{ESS} \approx 64$ at $t = 1$, 63--64 distinct images per run.
-      The collapse comes from the clipping, not from resampling.
-    \item Without resampling, TDS-IS and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
-  \end{itemize}
-\end{frame}
-
 \begin{frame}{Samples for $y = 8$, $K = 64$}
   \centering
   \samp{8}{tds}{TDS}\hfill\samp{8}{tds_ad}{TDS (adaptive)}\hfill\samp{8}{tds_nc}{TDS (no clip)}\hfill\samp{8}{bf}{BF}\\[2mm]
@@ -395,14 +395,6 @@
   \raggedright\footnotesize Each row is one independent run, 8 draws from its weighted particles.
   TDS rows repeat a few images (shared ancestors); TDS (no clip) and BF rows are diverse;
   guidance rows are diverse but contain non-8s.
-\end{frame}
-
-\begin{frame}{Computing time}
-  \centering
-  \includegraphics[width=.84\linewidth]{k64_time}
-
-  \footnotesize Apple Silicon (MPS). Left: seconds per run (dashed: estimated). Right: accuracy against time.
-  A TDS step costs about twice a BF or IS step (one gradient of the classifier).
 \end{frame}
 
 \begin{frame}{Results at $K = 64$}
@@ -450,36 +442,30 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{References}
-  \scriptsize
-  \setbeamertemplate{bibliography item}[text]
-  \begin{thebibliography}{99}
-    \bibitem{wu23} L.~Wu, B.~L.~Trippe, C.~A.~Naesseth, D.~M.~Blei, J.~P.~Cunningham (2023).
-      Practical and asymptotically exact conditional sampling in diffusion models. \emph{NeurIPS}.
-    \bibitem{cp20} N.~Chopin, O.~Papaspiliopoulos (2020). \emph{An Introduction to Sequential Monte Carlo}. Springer.
-    \bibitem{gss93} N.~J.~Gordon, D.~J.~Salmond, A.~F.~M.~Smith (1993). Novel approach to nonlinear/non-Gaussian
-      Bayesian state estimation. \emph{IEE Proceedings F}.
-    \bibitem{ps99} M.~K.~Pitt, N.~Shephard (1999). Filtering via simulation: auxiliary particle filters. \emph{JASA}.
-    \bibitem{wl14} N.~Whiteley, A.~Lee (2014). Twisted particle filters. \emph{Annals of Statistics}.
-    \bibitem{gjl17} P.~Guarniero, A.~M.~Johansen, A.~Lee (2017). The iterated auxiliary particle filter. \emph{JASA}.
-    \bibitem{hbdd20} J.~Heng, A.~N.~Bishop, G.~Deligiannidis, A.~Doucet (2020). Controlled sequential Monte Carlo.
-      \emph{Annals of Statistics}.
-    \bibitem{hja20} J.~Ho, A.~Jain, P.~Abbeel (2020). Denoising diffusion probabilistic models. \emph{NeurIPS}.
-    \bibitem{song21} Y.~Song, J.~Sohl-Dickstein, D.~P.~Kingma, A.~Kumar, S.~Ermon, B.~Poole (2021).
-      Score-based generative modeling through stochastic differential equations. \emph{ICLR}.
-    \bibitem{dn21} P.~Dhariwal, A.~Nichol (2021). Diffusion models beat GANs on image synthesis. \emph{NeurIPS}.
-    \bibitem{efron11} B.~Efron (2011). Tweedie's formula and selection bias. \emph{JASA}.
-  \end{thebibliography}
-  \vspace{2mm}
-  Code: authors' implementation \texttt{github.com/blt2114/twisted\_diffusion\_sampler};
-  ours \texttt{github.com/KotaOK-00/HMM-SMC-2026}.
-\end{frame}
+% ---- Appendix slides (before the references, numbered with the rest) ------
 
-\begin{frame}
-  \centering\Large Thank you
+\begin{frame}{Appendix: future directions}
+  \textbf{Learn the twist instead of fixing it.} The optimal twist solves a backward recursion
+  \[
+    \psi_0(x^0) = \lik(y \mid x^0), \qquad
+    \psi_t(x^t) = \int \pt(x^{t-1} \mid x^t)\, \psi_{t-1}(x^{t-1})\, dx^{t-1} = \pt(y \mid x^t).
+  \]
+  TDS replaces $\psi_t$ by the fixed guess $\lik(y \mid \xhat(x^t))$, crude at large $t$.
+  \begin{itemize}
+    \item \textbf{Iterated APF / controlled SMC} (Guarniero et al., 2017; Heng et al., 2020):
+      run the SMC, fit $\psi_t$ backward on the particles, repeat. TDS could be the first iteration.
+    \item \textbf{Forward schemes} (Xue et al., 2025; Procope-Mamert et al., 2026): learn the twist by looking
+      a few observations ahead; the second paper reports it more robust than the backward pass.
+      Open question for us: our only observation comes at the very end.
+    \item \textbf{Difficulty}: $x^t$ has $28 \times 28 = 784$ pixels. The usual log-quadratic $\psi_t$ is too simple;
+      a small network correcting the TDS twist is one option.
+  \end{itemize}
+  \textbf{Closer to our experiments}
+  \begin{itemize}
+    \item Rarer conditions than 1 digit in 10, where the nudge should matter more.
+    \item A clipping rule that keeps the proposal stable without the ESS collapse at $t = 1$.
+  \end{itemize}
 \end{frame}
-
-\appendix
 
 \begin{frame}{Appendix: samples for $y = 7$, $K = 64$}
   \centering
@@ -513,6 +499,63 @@
   \vfill
   \footnotesize The $\log$ comes from dividing by $q(x^t)$ in step 3, i.e.\ from Bayes' rule.
   Variance-preserving form (our code): $\xhat = (x^t - \sqrt{1-\bar\alpha_t}\,\hat\varepsilon)/\sqrt{\bar\alpha_t}$.
+\end{frame}
+
+\begin{frame}{Appendix: how many samples does IS need?}
+  IS needs about $\exp\{\mathrm{KL}(\text{target} \,\|\, \text{proposal})\}$ samples (Chatterjee and Diaconis, 2018).
+  \begin{itemize}
+    \item Proposal: $\pt(x^{0:T})$, the unconditional diffusion model.
+    \item Target: $\pt(x^{0:T} \mid y)$, images of class $y$. Weight: the classifier $\lik(y \mid x^0)$.
+  \end{itemize}
+  \begin{align*}
+    \mathrm{KL}\big(\pt(x^{0:T} \mid y) \,\|\, \pt(x^{0:T})\big)
+      &= \int \pt(x^0 \mid y)\, \log\frac{\pt(x^0 \mid y)}{\pt(x^0)}\, dx^0 \\
+      &= \int \pt(x^0 \mid y)\, \log\frac{\lik(y \mid x^0)}{\pt(y)}\, dx^0 \\
+      &\approx \log\frac{1}{1/10} = \log 10,
+  \end{align*}
+  since the classifier $\lik(y \mid x^0) \approx 1$ on images of class $y$, and $\pt(y) \approx 1/10$.
+  \begin{block}{}
+    \centering $\exp\{\mathrm{KL}\} \approx 10$: about 1 unconditional sample in 10 is the digit $y$.
+  \end{block}
+  \footnotesize Our model, estimated from 6{,}400 samples: $\exp\{\mathrm{KL}\} = 8.2$ (digit 7) and $7.8$ (digit 8).
+
+  \tiny Derivation adapted from B.~L.~Trippe's slides on TDS (Columbia University, July 2023).
+\end{frame}
+
+\begin{frame}{References}
+  \fontsize{6.5}{7.2}\selectfont
+  \setbeamertemplate{bibliography item}[text]
+  \begin{thebibliography}{99}
+    \setlength{\itemsep}{0pt}\setlength{\parskip}{0.4pt}
+    \bibitem{wu23} L.~Wu, B.~L.~Trippe, C.~A.~Naesseth, D.~M.~Blei, J.~P.~Cunningham (2023).
+      Practical and asymptotically exact conditional sampling in diffusion models. \emph{NeurIPS}.
+    \bibitem{cp20} N.~Chopin, O.~Papaspiliopoulos (2020). \emph{An Introduction to Sequential Monte Carlo}. Springer.
+    \bibitem{cd18} S.~Chatterjee, P.~Diaconis (2018). The sample size required in importance sampling.
+      \emph{Annals of Applied Probability}.
+    \bibitem{gss93} N.~J.~Gordon, D.~J.~Salmond, A.~F.~M.~Smith (1993). Novel approach to nonlinear/non-Gaussian
+      Bayesian state estimation. \emph{IEE Proceedings F}.
+    \bibitem{ps99} M.~K.~Pitt, N.~Shephard (1999). Filtering via simulation: auxiliary particle filters. \emph{JASA}.
+    \bibitem{wl14} N.~Whiteley, A.~Lee (2014). Twisted particle filters. \emph{Annals of Statistics}.
+    \bibitem{gjl17} P.~Guarniero, A.~M.~Johansen, A.~Lee (2017). The iterated auxiliary particle filter. \emph{JASA}.
+    \bibitem{hbdd20} J.~Heng, A.~N.~Bishop, G.~Deligiannidis, A.~Doucet (2020). Controlled sequential Monte Carlo.
+      \emph{Annals of Statistics}.
+    \bibitem{xfj25} L.~Xue, A.~Finke, A.~M.~Johansen (2025). Online rolling controlled sequential Monte Carlo.
+      \emph{arXiv:2508.00696}.
+    \bibitem{pm26} S.~Procope-Mamert, N.~Chopin, M.~Delattre, G.~Kon~Kam~King (2026). A forward-only scheme for
+      online learning of proposal distributions in particle filters. \emph{arXiv:2601.16089}.
+    \bibitem{hja20} J.~Ho, A.~Jain, P.~Abbeel (2020). Denoising diffusion probabilistic models. \emph{NeurIPS}.
+    \bibitem{song21} Y.~Song, J.~Sohl-Dickstein, D.~P.~Kingma, A.~Kumar, S.~Ermon, B.~Poole (2021).
+      Score-based generative modeling through stochastic differential equations. \emph{ICLR}.
+    \bibitem{dn21} P.~Dhariwal, A.~Nichol (2021). Diffusion models beat GANs on image synthesis. \emph{NeurIPS}.
+    \bibitem{efron11} B.~Efron (2011). Tweedie's formula and selection bias. \emph{JASA}.
+  \end{thebibliography}
+  \vspace{1mm}
+  Code: authors' implementation \texttt{github.com/blt2114/twisted\_diffusion\_sampler};
+  ours \texttt{github.com/KotaOK-00/HMM-SMC-2026}.
+\end{frame}
+
+\begin{frame}
+  \centering\Large Thank you
 \end{frame}
 
 \end{document}
