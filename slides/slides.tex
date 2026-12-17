@@ -181,32 +181,6 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{A model from the course: bearings-only tracking}
-  \small
-  \begin{tabular}{p{.17\linewidth}p{.36\linewidth}p{.36\linewidth}}
-    \toprule
-    & \textbf{Tracking (radar)} & \textbf{TDS} \\
-    \midrule
-    State & position $X_t \in \mathbb{R}^2$ & noisy image $x^t \in \mathbb{R}^{784}$ \\
-    Dynamics & $X_t = X_{t-1} + U_t$ & $x^t = x^{t+1} + \sigma^2 s_\theta(x^{t+1}) + \sigma\varepsilon$ \\
-    Observation & bearing $Y_t = \mathrm{atan}\big(\tfrac{X_t(2)}{X_t(1)}\big) + V_t$ & label $y \sim \lik(\cdot \mid x^0)$ \\
-    Observed & at every $t$ & only once, at the end ($t = 0$) \\
-    Bootstrap filter & weight by $p(y_t \mid x_t)$ at every step & weights all $1$, then $\lik(y \mid x^0)$: plain IS \\
-    \bottomrule
-  \end{tabular}
-
-  \vspace{3mm}
-  Thought experiment: a radar that fires \emph{only once}, when the plane lands.
-  \begin{itemize}
-    \item Bootstrap particles fly blind; at the end almost none match the bearing.
-    \item Fix: \textbf{look ahead}. Predict where each particle will be at the end
-      (TDS: the denoised guess $\xhat(x^t)$), and score that prediction with the radar
-      (TDS: the classifier). This is the twist $\ptw(y \mid x^t)$.
-    \item Then steer the particles towards states that will match the measurement:
-      the twisted proposal.
-  \end{itemize}
-\end{frame}
-
 \begin{frame}{SMC targets and the posterior}
   The proposals $r_t$ and weights $w_t$ define intermediate targets (paper, Eq.~4):
   \[
@@ -287,7 +261,7 @@
   \begin{itemize}
     \item Same structure as the generic particle filter of the course:
       only the kernel $M_t$ and the potential $G_t$ are specific to TDS.
-    \item Resampling at every step; we use systematic resampling.
+    \item Resampling at every step (systematic).
   \end{itemize}
 \end{frame}
 
@@ -329,7 +303,7 @@
   \end{tabular}
   \end{center}
   \begin{itemize}
-    \item \textbf{BF}: TDS without the nudge. BF vs IS isolates resampling; TDS vs BF isolates the nudge.
+    \item \textbf{BF}: TDS without the nudge.
     \item \textbf{TDS (adaptive)}: the standard adaptive rule of SMC (also an option of the authors' code),
       to fight path degeneracy.
     \item \textbf{TDS (no clip)}: TDS and the authors' code clip $\xhat + \text{shift}$ to $[-1, 1]$ in the
@@ -344,30 +318,17 @@
 
 \begin{frame}{Setup}
   \begin{itemize}
-    \item Our own PyTorch implementation, following the authors' code.
-    \item DDPM (variance preserving), UNet with 1.09M parameters, respaced to $T = 100$ steps.
+    \item DDPM, UNet with 1.09M parameters, respaced to $T = 100$ steps.
+    \item Dataset: MNIST (7 vs. 8).
     \item Two CNN classifiers: \texttt{clf\_guide} (99.35\%) is the likelihood in the twist (softmax output gives $\lik(y \mid x^0)$);
       \texttt{clf\_eval} (99.11\%) is trained separately and only scores the samples.
       The paper uses the same classifier for both.
-    \item $y \in \{7, 8\}$, $K \in \{1, 2, \dots, 64\}$, $R = 50$ independent runs per setting,
-      same random seeds for both digits. TDS-IS, IS and guidance: groups of $K$ from a pool of 128 independent particles per run.
+    \item $y \in \{7, 8\}$, $K \in \{1, 2, \dots, 64\}$, $R = 50$ independent runs per setting.
     \item Metric: classification accuracy of the weighted particles,
       $\sum_k W^k\, \mathbbm{1}\{\text{classifier}(x^0_k) = y\}$.
     \item Reference: accuracy of the exact target $\pt(x^0 \mid y)$,
-      estimated by importance sampling on all unconditional samples.
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{Effective sample size and degeneracy}
-  \centering
-  \includegraphics[width=.8\linewidth]{k64_ess_tds}\\[-1mm]
-  \includegraphics[width=.8\linewidth]{k64_ess_is_bf}
-  \begin{itemize}\footnotesize
-    \item TDS and TDS (adaptive) collapse at the last weighted step ($\mathrm{ESS}/K \approx 0.07$ at $t = 1$):
-      about 12 (digit 7) and 11 (digit 8) distinct images out of 64. Adaptive resampling does not help.
-    \item \textbf{TDS (no clip) and BF do not collapse}: $\mathrm{ESS} \approx 64$ at $t = 1$, 63--64 distinct images per run.
-      The collapse comes from the clipping, not from resampling.
-    \item Without resampling, TDS-IS and IS degenerate: final ESS $\approx 2.5$ and $\approx 7.5$ out of 64.
+      estimated by importance sampling ($K=6400$) on all unconditional samples.
+    \item (Other things we did but not shown: MNIST with K=128; Kuzushiji-MNIST)
   \end{itemize}
 \end{frame}
 
@@ -417,7 +378,6 @@
   \vspace{3mm}
   \begin{itemize}\small
     \item 8 is harder than 7, already for the exact target: the diffusion model draws ambiguous 8s.
-    \item TDS beats guidance for 8 at $K = 64$; IS needs many more particles.
     \item TDS sits \emph{above} the exact target: at finite $K$ it is biased towards
       digits the guiding classifier is confident about.
   \end{itemize}
