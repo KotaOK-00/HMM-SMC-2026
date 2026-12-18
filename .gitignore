@@ -32,3 +32,5 @@ slides/figures/samples_8.png
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+slides/.build/
+*.orig
